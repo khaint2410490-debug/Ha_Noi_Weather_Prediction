@@ -1,6 +1,7 @@
 """Đọc dữ liệu gốc -> tạo đặc trưng, gắn nhãn, chia tập -> data_ready.csv."""
 import numpy as np
 import pandas as pd
+from pandas import DatetimeIndex
 
 import config
 
@@ -17,6 +18,7 @@ def run():
     # Thêm lại các ngày bị thiếu (dòng trống), để "hôm qua" và "ngày mai"
     # luôn đúng là ngày liền kề.
     df = df.asfreq("D")
+    df.index = DatetimeIndex(df.index)
 
     # Hướng gió là vòng tròn (NNW nằm cạnh N) nên đổi sang sin/cos.
     angle = df["wind_d"].map({d: i * 22.5 for i, d in enumerate(WIND_DIRECTIONS)})
@@ -28,7 +30,7 @@ def run():
     df["pressure_change"] = df["pressure"].diff()
     df["rain_3d"] = df["rain"].rolling(3).sum()
     df["rain_7d"] = df["rain"].rolling(7).sum()
-    df["month"] = df.index.month
+    df["month"] = np.array([str(date)[5:7] for date in df.index], dtype=int)
 
     # Đáp án: chuyện xảy ra ngày mai.
     rain_tomorrow = df["rain"].shift(-1)

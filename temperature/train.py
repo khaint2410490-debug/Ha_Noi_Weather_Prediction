@@ -85,6 +85,7 @@ def run():
             if mae < best_mae:
                 best_params, best_mae = (n, depth), mae
 
+    assert best_params is not None
     n, depth = best_params
     model = RandomForestRegressor(
         n_estimators=n, max_depth=depth, random_state=config.RANDOM_STATE, n_jobs=-1
@@ -105,8 +106,8 @@ def run():
     # 1. Dự đoán so với thực tế theo thời gian
     fig, ax = plt.subplots(figsize=(12, 4))
     dates = pd.to_datetime(test["date"])
-    ax.plot(dates, y_test.values, label="Thực tế", linewidth=1)
-    ax.plot(dates, pred, label="Dự đoán", linewidth=1)
+    ax.plot(dates.to_numpy(), y_test.to_numpy(dtype=float), label="Thực tế", linewidth=1)
+    ax.plot(dates.to_numpy(), pred, label="Dự đoán", linewidth=1)
     ax.set_ylabel("Nhiệt độ cao nhất ngày mai (°C)")
     ax.legend()
     fig.autofmt_xdate()
@@ -115,7 +116,7 @@ def run():
     plt.close(fig)
 
     # 2. Phân bố sai số (thực tế - dự đoán)
-    residuals = y_test.values - pred
+    residuals = y_test.to_numpy(dtype=float) - pred
     fig, ax = plt.subplots(figsize=(6, 4))
     ax.hist(residuals, bins=30)
     ax.axvline(0, color="red", linewidth=1)
@@ -128,7 +129,7 @@ def run():
     # 3. Feature nào quan trọng nhất
     importance = pd.Series(model.feature_importances_, index=config.FEATURES).sort_values()
     fig, ax = plt.subplots(figsize=(6, 5))
-    ax.barh(importance.index, importance.values)
+    ax.barh(importance.index.tolist(), importance.to_numpy(dtype=float))
     ax.set_xlabel("Độ quan trọng")
     fig.tight_layout()
     fig.savefig(temp_config.RESULTS / "feature_importance.png", dpi=150)

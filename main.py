@@ -1,12 +1,14 @@
 """Chạy: python main.py [prepare|rain|temp|all]"""
 import sys
+from io import TextIOWrapper
 
 from common import prepare
 from rain import train as rain
 from temperature import train as temperature
 
 # Console Windows mặc định có thể không in được tiếng Việt.
-sys.stdout.reconfigure(encoding="utf-8")
+if isinstance(sys.stdout, TextIOWrapper):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 TASKS = {"prepare": prepare.run, "rain": rain.run, "temp": temperature.run}
 
