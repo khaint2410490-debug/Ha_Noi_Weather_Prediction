@@ -37,6 +37,7 @@ def run():
     X_test, y_test = test[config.FEATURES], test[temp_config.TARGET]
 
     print(f"[temp] train {X_train.shape}, val {X_val.shape}, test {X_test.shape}")
+    started_at = time.perf_counter()
     rows = []
 
     # 1. Baseline: mai bằng hôm nay (không học gì nên không có thời gian train)
@@ -97,10 +98,7 @@ def run():
     pred = model.predict(X_test)
     predict_time = time.perf_counter() - t0
     rows.append(score(f"random_forest(n={n},depth={depth})", y_test, pred, train_time, predict_time))
-    results = pd.DataFrame(rows)
-    print(results.round(3).to_string(index=False))
     temp_config.RESULTS.mkdir(exist_ok=True)
-    results.to_csv(temp_config.RESULTS / "metrics.csv", index=False)
 
     # Biểu đồ cho Random Forest (model cuối vòng trên, cũng là model tốt nhất)
     # 1. Dự đoán so với thực tế theo thời gian
@@ -135,3 +133,9 @@ def run():
     fig.savefig(temp_config.RESULTS / "feature_importance.png", dpi=150)
     plt.close(fig)
     print(importance.sort_values(ascending=False).head(5).round(3).to_string())
+
+    # Ghi bảng sau cùng để tổng thời gian gồm cả chọn tham số và vẽ biểu đồ (như phần mưa)
+    results = pd.DataFrame(rows)
+    results["total_runtime_s"] = time.perf_counter() - started_at
+    results.to_csv(temp_config.RESULTS / "metrics.csv", index=False)
+    print(results.round(3).to_string(index=False))
