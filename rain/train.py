@@ -57,7 +57,9 @@ def run():
         fitted_models = {}
 
         baseline = DummyClassifier(strategy="most_frequent")
+        t0 = time.perf_counter()
         baseline.fit(X_train, y_train)
+        baseline_train_time = time.perf_counter() - t0
         pred = baseline.predict(X_test)
         fitted_models["baseline"] = baseline
         rows.append(
@@ -65,7 +67,7 @@ def run():
                 "baseline",
                 y_test,
                 pred,
-                0.0,
+                baseline_train_time,
                 0.0,
                 evaluation.predict_scores(baseline, X_test),
             )
@@ -74,12 +76,15 @@ def run():
         best_knn = None
         best_knn_name = None
         best_knn_f1 = -1.0
+        best_knn_train_time = 0.0
         for k in parameters["knn_neighbors"]:
             model = make_pipeline(
                 StandardScaler(),
                 KNeighborsClassifier(n_neighbors=k),
             )
+            t0 = time.perf_counter()
             model.fit(X_train, y_train)
+            train_time = time.perf_counter() - t0
             val_pred = model.predict(X_val)
             val_f1 = f1_score(y_val, val_pred, zero_division=0)
             print(f"[rain] k-NN k={k}: val F1 {val_f1:.3f}")
@@ -87,6 +92,7 @@ def run():
                 best_knn = model
                 best_knn_name = f"k-NN(k={k})"
                 best_knn_f1 = val_f1
+                best_knn_train_time = train_time
 
         assert best_knn is not None
         assert best_knn_name is not None
@@ -99,7 +105,7 @@ def run():
                 best_knn_name,
                 y_test,
                 pred,
-                0.0,
+                best_knn_train_time,
                 predict_time,
                 evaluation.predict_scores(best_knn, X_test),
             )
@@ -108,6 +114,7 @@ def run():
         best_perceptron = None
         best_perceptron_name = None
         best_perceptron_f1 = -1.0
+        best_perceptron_train_time = 0.0
         for epoch in parameters["perceptron_max_iter"]:
             model = make_pipeline(
                 StandardScaler(),
@@ -117,7 +124,9 @@ def run():
                     random_state=config.RANDOM_STATE,
                 ),
             )
+            t0 = time.perf_counter()
             model.fit(X_train, y_train)
+            train_time = time.perf_counter() - t0
             val_pred = model.predict(X_val)
             val_f1 = f1_score(y_val, val_pred, zero_division=0)
             print(f"[rain] Perceptron max_iter={epoch}: val F1 {val_f1:.3f}")
@@ -125,6 +134,7 @@ def run():
                 best_perceptron = model
                 best_perceptron_name = f"perceptron(max_iter={epoch})"
                 best_perceptron_f1 = val_f1
+                best_perceptron_train_time = train_time
 
         assert best_perceptron is not None
         assert best_perceptron_name is not None
@@ -137,7 +147,7 @@ def run():
                 best_perceptron_name,
                 y_test,
                 pred,
-                0.0,
+                best_perceptron_train_time,
                 predict_time,
                 evaluation.predict_scores(best_perceptron, X_test),
             )
@@ -146,6 +156,7 @@ def run():
         best_svm = None
         best_svm_name = None
         best_svm_f1 = -1.0
+        best_svm_train_time = 0.0
         for kernel in parameters["svm_kernels"]:
             for c_value in parameters["svm_c_values"]:
                 model = make_pipeline(
@@ -156,7 +167,9 @@ def run():
                         random_state=config.RANDOM_STATE,
                     ),
                 )
+                t0 = time.perf_counter()
                 model.fit(X_train, y_train)
+                train_time = time.perf_counter() - t0
                 val_pred = model.predict(X_val)
                 val_f1 = f1_score(y_val, val_pred, zero_division=0)
                 print(
@@ -167,6 +180,7 @@ def run():
                     best_svm = model
                     best_svm_name = f"SVM({kernel},C={c_value})"
                     best_svm_f1 = val_f1
+                    best_svm_train_time = train_time
 
         assert best_svm is not None
         assert best_svm_name is not None
@@ -179,7 +193,7 @@ def run():
                 best_svm_name,
                 y_test,
                 pred,
-                0.0,
+                best_svm_train_time,
                 predict_time,
                 evaluation.predict_scores(best_svm, X_test),
             )
@@ -188,13 +202,16 @@ def run():
         best_tree = None
         best_tree_name = None
         best_tree_f1 = -1.0
+        best_tree_train_time = 0.0
         for depth in parameters["tree_max_depths"]:
             model = DecisionTreeClassifier(
                 max_depth=depth,
                 random_state=config.RANDOM_STATE,
                 class_weight="balanced",
             )
+            t0 = time.perf_counter()
             model.fit(X_train, y_train)
+            train_time = time.perf_counter() - t0
             val_pred = model.predict(X_val)
             val_f1 = f1_score(y_val, val_pred, zero_division=0)
             print(
@@ -205,6 +222,7 @@ def run():
                 best_tree = model
                 best_tree_name = f"decision_tree(depth={depth})"
                 best_tree_f1 = val_f1
+                best_tree_train_time = train_time
 
         assert best_tree is not None
         assert best_tree_name is not None
@@ -217,7 +235,7 @@ def run():
                 best_tree_name,
                 y_test,
                 pred,
-                0.0,
+                best_tree_train_time,
                 predict_time,
                 evaluation.predict_scores(best_tree, X_test),
             )
@@ -226,6 +244,7 @@ def run():
         best_forest = None
         best_forest_name = None
         best_forest_f1 = -1.0
+        best_forest_train_time = 0.0
         for n_estimators in parameters["forest_estimators"]:
             for depth in parameters["forest_max_depths"]:
                 model = RandomForestClassifier(
@@ -235,7 +254,9 @@ def run():
                     n_jobs=-1,
                     class_weight="balanced",
                 )
+                t0 = time.perf_counter()
                 model.fit(X_train, y_train)
+                train_time = time.perf_counter() - t0
                 val_pred = model.predict(X_val)
                 val_f1 = f1_score(y_val, val_pred, zero_division=0)
                 print(
@@ -248,6 +269,7 @@ def run():
                         f"random_forest(n={n_estimators},depth={depth})"
                     )
                     best_forest_f1 = val_f1
+                    best_forest_train_time = train_time
 
         assert best_forest is not None
         assert best_forest_name is not None
@@ -260,7 +282,7 @@ def run():
                 best_forest_name,
                 y_test,
                 pred,
-                0.0,
+                best_forest_train_time,
                 predict_time,
                 evaluation.predict_scores(best_forest, X_test),
             )
