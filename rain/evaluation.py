@@ -59,7 +59,9 @@ def evaluate(
     results = pd.DataFrame(rows)
     result_dir.mkdir(exist_ok=True)
 
-    best_name = str(results.sort_values("f1", ascending=False).iloc[0]["model"])
+    # Chỉ chọn trong các model đã fit (baseline persistence không có model)
+    trained = results[results["model"].isin(fitted_models)]
+    best_name = str(trained.sort_values("f1", ascending=False).iloc[0]["model"])
     best_model = fitted_models[best_name]
     assert best_model is not None
     best_pred = best_model.predict(X_test)

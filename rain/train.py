@@ -73,6 +73,12 @@ def run():
             )
         )
 
+        # Baseline thứ hai: mai giống hôm nay (cùng kiểu mốc với phần nhiệt độ), không cần train
+        pred = (X_test_all["rain"] > config.RAIN_THRESHOLD_MM).astype(int)
+        rows.append(
+            evaluation.score("baseline_persistence", y_test, pred, 0.0, 0.0, pred)
+        )
+
         best_knn = None
         best_knn_name = None
         best_knn_f1 = -1.0
