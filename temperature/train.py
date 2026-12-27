@@ -1,6 +1,7 @@
 """Dự đoán nhiệt độ cao nhất ngày mai (người B)."""
 import time
 
+import joblib
 import matplotlib
 matplotlib.use("Agg")  # chỉ lưu file, không mở cửa sổ
 import matplotlib.pyplot as plt
@@ -39,6 +40,7 @@ def run():
     print(f"[temp] train {X_train.shape}, val {X_val.shape}, test {X_test.shape}")
     started_at = time.perf_counter()
     rows = []
+    fitted = {}  # model đã train, để lưu ra file
 
     # 1. Baseline: mai bằng hôm nay (không học gì nên không có thời gian train)
     rows.append(score("baseline", y_test, X_test["max"], 0.0, 0.0))
@@ -52,10 +54,11 @@ def run():
     pred = model.predict(X_test)
     predict_time = time.perf_counter() - t0
     rows.append(score("linear_regression", y_test, pred, train_time, predict_time))
+    fitted["linear_regression"] = model
 
     # 3. Decision Tree: chọn max_depth có MAE thấp nhất trên val
     best_depth, best_mae = None, float("inf")
-    for depth in (3, 5, 8, None):
+    for depth in temp_config.TREE_MAX_DEPTHS:
         tree = DecisionTreeRegressor(max_depth=depth, random_state=config.RANDOM_STATE)
         tree.fit(X_train, y_train)
         mae = mean_absolute_error(y_val, tree.predict(X_val))
@@ -72,11 +75,12 @@ def run():
     pred = model.predict(X_test)
     predict_time = time.perf_counter() - t0
     rows.append(score(f"decision_tree(depth={best_depth})", y_test, pred, train_time, predict_time))
+    fitted["decision_tree"] = model
 
     # 4. Random Forest: chọn (n_estimators, max_depth) có MAE thấp nhất trên val
     best_params, best_mae = None, float("inf")
-    for n in (100, 300):
-        for depth in (5, 10, None):
+    for n in temp_config.FOREST_ESTIMATORS:
+        for depth in temp_config.FOREST_MAX_DEPTHS:
             forest = RandomForestRegressor(
                 n_estimators=n, max_depth=depth, random_state=config.RANDOM_STATE, n_jobs=-1
             )
@@ -98,6 +102,7 @@ def run():
     pred = model.predict(X_test)
     predict_time = time.perf_counter() - t0
     rows.append(score(f"random_forest(n={n},depth={depth})", y_test, pred, train_time, predict_time))
+    fitted["random_forest"] = model
     temp_config.RESULTS.mkdir(exist_ok=True)
 
     # Biểu đồ cho Random Forest (model cuối vòng trên, cũng là model tốt nhất)
@@ -139,3 +144,6 @@ def run():
     results["total_runtime_s"] = time.perf_counter() - started_at
     results.to_csv(temp_config.RESULTS / "metrics.csv", index=False)
     print(results.round(3).to_string(index=False))
+
+    joblib.dump({"features": config.FEATURES, "models": fitted}, temp_config.MODEL_PATH, compress=3)
+    print(f"[temp] đã lưu model vào {temp_config.MODEL_PATH}")
